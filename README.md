@@ -30,7 +30,12 @@ Trinkerinnerungen per Push aufs Handy, Trinkprotokoll pro Person und eine fertig
 ## Installation
 
 Direkt zu HACS/Marketplace hinzufügen:
+
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=pipp086&repository=ha-hydration-tracker&category=integration)
+
+Danach Integration hinzufügen:
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=hydration_tracker)
 
 ### HACS (benutzerdefiniertes Repository)
 1. HACS → ⋮ → *Benutzerdefinierte Repositories* → URL dieses Repos, Typ **Integration**.
