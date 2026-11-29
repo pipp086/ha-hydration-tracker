@@ -1,0 +1,157 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a person",
+        "description": "Each person gets their own device with drink log, daily goal and reminders.",
+        "data": {
+          "person_name": "Name",
+          "goal": "Daily goal",
+          "interval": "Reminder interval",
+          "window_start": "Remind from",
+          "window_end": "Remind until",
+          "notify_service": "Send push notifications to",
+          "stop_at_goal": "Stop reminding once the daily goal is reached",
+          "quick_drinks": "Quick buttons (drink amount, comma separated)",
+          "glass_size": "Glass size for the display"
+        },
+        "data_description": {
+          "notify_service": "Notify service of the phone, e.g. notify.mobile_app_iphone. Leave empty for no reminders.",
+          "quick_drinks": "The first two also appear as buttons in the reminder. Example: Water 250, Coffee 200, Tea 0.3 l",
+          "interval": "Only reminds when nothing was logged and no reminder was sent for this long."
+        }
+      }
+    },
+    "error": {
+      "invalid_quick_drinks": "Enter at least one quick button with an amount, e.g. “Water 250”."
+    },
+    "abort": {
+      "already_configured": "This person is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "Daily goal, interval and time window are changed directly on the entities or in the dashboard card.",
+        "data": {
+          "notify_service": "Send push notifications to",
+          "stop_at_goal": "Stop reminding once the daily goal is reached",
+          "quick_drinks": "Quick buttons (drink amount, comma separated)",
+          "glass_size": "Glass size for the display"
+        },
+        "data_description": {
+          "notify_service": "Notify service of the phone, e.g. notify.mobile_app_iphone. Leave empty for no reminders.",
+          "quick_drinks": "The first two also appear as buttons in the reminder. Example: Water 250, Coffee 200, Tea 0.3 l"
+        }
+      }
+    },
+    "error": {
+      "invalid_quick_drinks": "Enter at least one quick button with an amount, e.g. “Water 250”."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "today": {
+        "name": "Drunk today"
+      },
+      "streak": {
+        "name": "Goal streak"
+      },
+      "last_drink": {
+        "name": "Last drink"
+      },
+      "next_reminder": {
+        "name": "Next reminder"
+      }
+    },
+    "number": {
+      "goal": {
+        "name": "Daily goal"
+      },
+      "interval": {
+        "name": "Reminder interval"
+      }
+    },
+    "switch": {
+      "reminders": {
+        "name": "Reminders"
+      }
+    },
+    "time": {
+      "window_start": {
+        "name": "Remind from"
+      },
+      "window_end": {
+        "name": "Remind until"
+      }
+    },
+    "button": {
+      "undo_last": {
+        "name": "Undo last drink"
+      },
+      "send_reminder": {
+        "name": "Send test reminder"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "No hydration tracker with ID {entry} found."
+    }
+  },
+  "services": {
+    "add_drink": {
+      "name": "Log drink",
+      "description": "Logs a drink for a person.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person's hydration tracker."
+        },
+        "drink": {
+          "name": "Drink",
+          "description": "e.g. water, tea, coffee."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "Amount in ml."
+        },
+        "notify": {
+          "name": "Send confirmation",
+          "description": "Sends a silent confirmation to the phone."
+        }
+      }
+    },
+    "undo_last": {
+      "name": "Undo last drink",
+      "description": "Removes today's last entry.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person's hydration tracker."
+        }
+      }
+    },
+    "reset_today": {
+      "name": "Reset today",
+      "description": "Deletes all of today's entries.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person's hydration tracker."
+        }
+      }
+    },
+    "send_reminder": {
+      "name": "Send reminder",
+      "description": "Sends a reminder right away.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The person's hydration tracker."
+        }
+      }
+    }
+  }
+}

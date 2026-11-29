@@ -1,0 +1,157 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Person hinzufügen",
+        "description": "Jede Person bekommt ein eigenes Gerät mit Trinkprotokoll, Tagesziel und Erinnerungen.",
+        "data": {
+          "person_name": "Name",
+          "goal": "Tagesziel",
+          "interval": "Erinnerungsintervall",
+          "window_start": "Erinnern ab",
+          "window_end": "Erinnern bis",
+          "notify_service": "Push-Benachrichtigung an",
+          "stop_at_goal": "Nicht mehr erinnern, wenn das Tagesziel erreicht ist",
+          "quick_drinks": "Schnelltasten (Getränk Menge, durch Komma getrennt)",
+          "glass_size": "Glasgröße für die Anzeige"
+        },
+        "data_description": {
+          "notify_service": "Notify-Dienst des Handys, z. B. notify.mobile_app_iphone. Leer lassen für keine Erinnerungen.",
+          "quick_drinks": "Die ersten zwei erscheinen auch als Tasten in der Erinnerung. Beispiel: Wasser 250, Kaffee 200, Tee 0.3 l",
+          "interval": "Erinnert nur, wenn seit dieser Zeit weder getrunken noch erinnert wurde."
+        }
+      }
+    },
+    "error": {
+      "invalid_quick_drinks": "Mindestens eine Schnelltaste mit Menge angeben, z. B. „Wasser 250“."
+    },
+    "abort": {
+      "already_configured": "Diese Person ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Einstellungen",
+        "description": "Tagesziel, Intervall und Zeitfenster änderst du direkt an den Entitäten oder in der Dashboard-Karte.",
+        "data": {
+          "notify_service": "Push-Benachrichtigung an",
+          "stop_at_goal": "Nicht mehr erinnern, wenn das Tagesziel erreicht ist",
+          "quick_drinks": "Schnelltasten (Getränk Menge, durch Komma getrennt)",
+          "glass_size": "Glasgröße für die Anzeige"
+        },
+        "data_description": {
+          "notify_service": "Notify-Dienst des Handys, z. B. notify.mobile_app_iphone. Leer lassen für keine Erinnerungen.",
+          "quick_drinks": "Die ersten zwei erscheinen auch als Tasten in der Erinnerung. Beispiel: Wasser 250, Kaffee 200, Tee 0.3 l"
+        }
+      }
+    },
+    "error": {
+      "invalid_quick_drinks": "Mindestens eine Schnelltaste mit Menge angeben, z. B. „Wasser 250“."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "today": {
+        "name": "Heute getrunken"
+      },
+      "streak": {
+        "name": "Ziel erreicht in Folge"
+      },
+      "last_drink": {
+        "name": "Letztes Getränk"
+      },
+      "next_reminder": {
+        "name": "Nächste Erinnerung"
+      }
+    },
+    "number": {
+      "goal": {
+        "name": "Tagesziel"
+      },
+      "interval": {
+        "name": "Erinnerungsintervall"
+      }
+    },
+    "switch": {
+      "reminders": {
+        "name": "Erinnerungen"
+      }
+    },
+    "time": {
+      "window_start": {
+        "name": "Erinnern ab"
+      },
+      "window_end": {
+        "name": "Erinnern bis"
+      }
+    },
+    "button": {
+      "undo_last": {
+        "name": "Letztes Getränk rückgängig"
+      },
+      "send_reminder": {
+        "name": "Test-Erinnerung senden"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "Keine Trinkerinnerung mit der ID {entry} gefunden."
+    }
+  },
+  "services": {
+    "add_drink": {
+      "name": "Getränk eintragen",
+      "description": "Trägt ein Getränk für eine Person ein.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Die Trinkerinnerung der Person."
+        },
+        "drink": {
+          "name": "Getränk",
+          "description": "z. B. Wasser, Tee, Kaffee."
+        },
+        "amount": {
+          "name": "Menge",
+          "description": "Menge in ml."
+        },
+        "notify": {
+          "name": "Bestätigung senden",
+          "description": "Schickt eine stille Bestätigung ans Handy."
+        }
+      }
+    },
+    "undo_last": {
+      "name": "Letztes Getränk rückgängig",
+      "description": "Entfernt den letzten Eintrag von heute.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Die Trinkerinnerung der Person."
+        }
+      }
+    },
+    "reset_today": {
+      "name": "Heute zurücksetzen",
+      "description": "Löscht alle Einträge von heute.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Die Trinkerinnerung der Person."
+        }
+      }
+    },
+    "send_reminder": {
+      "name": "Erinnerung senden",
+      "description": "Schickt sofort eine Erinnerung.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Die Trinkerinnerung der Person."
+        }
+      }
+    }
+  }
+}
