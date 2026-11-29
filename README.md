@@ -77,14 +77,28 @@ Die Entitäts-IDs richten sich nach der Systemsprache. Bei Deutsch zum Beispiel:
 
 ## Dashboard-Karte
 
+Die Karte ist für die volle Breite gebaut. Am besten legst du eine eigene Ansicht vom Typ **Abschnitte** an. Darin kommt ein Abschnitt, der über alle Spalten geht:
+
 ```yaml
-type: custom:hydration-tracker-card
-entity: sensor.anna_heute_getrunken
-person: person.anna   # optional: Profilbild
-accent: "#f48fb1"          # optional: Akzentfarbe
+title: Trinken
+path: trinken
+type: sections
+max_columns: 3
+sections:
+  - type: grid
+    column_span: 3
+    cards:
+      - type: custom:hydration-tracker-card
+        entity: sensor.anna_heute_getrunken
+        person: person.anna   # optional: Profilbild
+        accent: "#f48fb1"     # optional: Akzentfarbe
+        grid_options:
+          columns: full
 ```
 
-Am besten als einzige Karte in einer Ansicht vom Typ *Panel* oder *Abschnitte* (volle Breite). Für mehrere Personen legt man einfach eine Ansicht pro Person an.
+Den Code fügst du so ein: Ansicht anlegen, dann ✏️ → Ansicht bearbeiten → ⋮ → *Im YAML-Editor bearbeiten*. `max_columns` und `column_span` müssen gleich sein. Mit 4 wird die Karte breiter.
+
+Für mehrere Personen legst du einfach eine Ansicht pro Person an.
 
 ## Aktionen
 
@@ -129,6 +143,7 @@ type: custom:hydration-tracker-card
 entity: sensor.anna_drunk_today
 person: person.anna
 ```
+Best placed in a *Sections* view with one section spanning all columns (`column_span` = `max_columns`) and `grid_options: {columns: full}` on the card.
 
 Actions: `hydration_tracker.add_drink`, `undo_last`, `reset_today`, `send_reminder`.
 Events: `hydration_tracker_drink_logged`, `hydration_tracker_reminder_sent`.
