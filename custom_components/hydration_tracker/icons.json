@@ -1,31 +1,67 @@
 {
   "entity": {
     "sensor": {
-      "today": {"default": "mdi:cup-water"},
-      "streak": {"default": "mdi:fire"},
-      "last_drink": {"default": "mdi:history"},
-      "next_reminder": {"default": "mdi:bell-ring-outline"}
+      "today": {
+        "default": "mdi:cup-water"
+      },
+      "streak": {
+        "default": "mdi:fire"
+      },
+      "last_drink": {
+        "default": "mdi:history"
+      },
+      "next_reminder": {
+        "default": "mdi:bell-ring-outline"
+      }
     },
     "number": {
-      "goal": {"default": "mdi:flag-checkered"},
-      "interval": {"default": "mdi:timer-outline"}
+      "goal": {
+        "default": "mdi:flag-checkered"
+      },
+      "interval": {
+        "default": "mdi:timer-outline"
+      }
     },
     "switch": {
-      "reminders": {"default": "mdi:bell-ring", "state": {"off": "mdi:bell-off-outline"}}
+      "reminders": {
+        "default": "mdi:bell-ring",
+        "state": {
+          "off": "mdi:bell-off-outline"
+        }
+      }
     },
     "time": {
-      "window_start": {"default": "mdi:clock-start"},
-      "window_end": {"default": "mdi:clock-end"}
+      "window_start": {
+        "default": "mdi:clock-start"
+      },
+      "window_end": {
+        "default": "mdi:clock-end"
+      }
     },
     "button": {
-      "undo_last": {"default": "mdi:undo-variant"},
-      "send_reminder": {"default": "mdi:bell-ring"}
+      "undo_last": {
+        "default": "mdi:undo-variant"
+      },
+      "send_reminder": {
+        "default": "mdi:bell-ring"
+      }
     }
   },
   "services": {
-    "add_drink": {"service": "mdi:cup-water"},
-    "undo_last": {"service": "mdi:undo-variant"},
-    "reset_today": {"service": "mdi:restore"},
-    "send_reminder": {"service": "mdi:bell-ring"}
+    "add_drink": {
+      "service": "mdi:cup-water"
+    },
+    "undo_last": {
+      "service": "mdi:undo-variant"
+    },
+    "reset_today": {
+      "service": "mdi:restore"
+    },
+    "send_reminder": {
+      "service": "mdi:bell-ring"
+    },
+    "get_day": {
+      "service": "mdi:calendar-search"
+    }
   }
 }

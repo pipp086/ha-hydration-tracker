@@ -46,3 +46,15 @@ send_reminder:
       selector:
         config_entry:
           integration: hydration_tracker
+
+get_day:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: hydration_tracker
+    date:
+      example: "2026-12-01"
+      selector:
+        date:

@@ -2,7 +2,7 @@
  * Hydration Tracker Card – part of the hydration_tracker integration.
  * Shows a person's daily drink log, quick-add buttons, reminder settings and history.
  */
-const HT_VERSION = "1.0.0";
+const HT_VERSION = "1.1.0";
 
 const HT_I18N = {
   de: {
@@ -25,6 +25,7 @@ const HT_I18N = {
     not_found: "Entität nicht gefunden", hint_off: "Erinnert nur, wenn seit dem Intervall nichts eingetragen wurde.",
     min: "min", ago_min: "vor {n} min", ago_h: "vor {n} h", ago_d: "vor {n} Tagen", now: "gerade eben",
     other: "Sonstiges",
+    day_hint: "Tipp auf einen Tag zeigt das Protokoll", day_close: "Schließen", no_details: "Für diesen Tag ist nur die Gesamtmenge gespeichert.", no_data: "Keine Daten für diesen Tag.", loading: "Lade …", today_lbl: "Heute",
   },
   en: {
     today: "Today's hydration", goal: "Goal", reminder: "Reminder", every: "every", off: "off",
@@ -46,6 +47,7 @@ const HT_I18N = {
     not_found: "Entity not found", hint_off: "Only reminds when nothing was logged for the interval.",
     min: "min", ago_min: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} days ago", now: "just now",
     other: "Other",
+    day_hint: "Tap a day to see its log", day_close: "Close", no_details: "Only the total is stored for this day.", no_data: "No data for this day.", loading: "Loading …", today_lbl: "Today",
   },
 };
 
@@ -78,6 +80,8 @@ class HydrationTrackerCard extends HTMLElement {
     this._sel = null;
     this._amount = null;
     this._arm = null;
+    this._day = null;
+    this._dayCache = {};
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
@@ -162,9 +166,80 @@ class HydrationTrackerCard extends HTMLElement {
       this._call("number", "set_value", { entity_id: e, value: v });
     } else if (act === "test") {
       this._call("hydration_tracker", "send_reminder", { config_entry_id: entry });
+    } else if (act === "day") {
+      this._openDay(this._day === el.dataset.day ? null : el.dataset.day);
+    } else if (act === "dayshift") {
+      const d = this._parseDay(this._day);
+      d.setDate(d.getDate() + Number(el.dataset.step));
+      const key = this._dayKey(d);
+      if (key > this._dayKey(new Date())) return;
+      this._openDay(key);
+    } else if (act === "dayclose") {
+      this._openDay(null);
     } else if (act === "more") {
       this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: el.dataset.entity } }));
     }
+  }
+
+  _dayKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  _parseDay(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  _openDay(key) {
+    this._day = key;
+    this._render();
+    if (!key || key === this._dayKey(new Date()) || this._dayCache[key]) return;
+    const entry = this._attrs && this._attrs.config_entry_id;
+    this._hass
+      .callWS({ type: "call_service", domain: "hydration_tracker", service: "get_day", service_data: { config_entry_id: entry, date: key }, return_response: true })
+      .then((r) => { this._dayCache[key] = r.response; if (this._day === key) this._render(); })
+      .catch((e) => { console.error("hydration-tracker-card", e); this._dayCache[key] = { error: true }; if (this._day === key) this._render(); });
+  }
+
+  _hourBars(entries, nowH) {
+    const T = (k) => this._t(k);
+    const HR = Array.from({ length: 17 }, () => 0);
+    entries.forEach((e) => { const h = parseInt(e.time, 10); if (h >= 6 && h <= 22) HR[h - 6] += e.amount; });
+    const mx = Math.max(500, ...HR);
+    return `<div class="hbw">${HR.map((v, i) => `<div class="hb" title="${i + 6}:00 · ${v} ml"><div class="hbi"><span style="height:${Math.max(v > 0 ? 8 : 3, (v / mx) * 100).toFixed(0)}%;background:${v > 0 ? "linear-gradient(180deg,#80d8ff,#4fc3f7)" : i + 6 <= nowH ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.06)"}"></span></div><em class="${i + 6 === nowH ? "now" : ""}">${i % 2 === 0 ? i + 6 : ""}</em></div>`).join("")}</div>`;
+  }
+
+  _split(bd) {
+    const sum = Object.values(bd || {}).reduce((x, y) => x + y, 0);
+    if (!sum) return "";
+    return `<div class="lbl">${this._t("split")}</div><div class="sb">${Object.entries(bd).map(([k, v]) => `<span style="flex:${v};background:${htDrink(k)[0]}"></span>`).join("")}</div><div class="chips" style="margin-top:8px">${Object.entries(bd).map(([k, v]) => `<span class="chip static"><ha-icon icon="${htDrink(k)[1]}" style="color:${htDrink(k)[0]}"></ha-icon>${htEsc(k)} ${v} ml</span>`).join("")}</div>`;
+  }
+
+  _rows(entries, limit) {
+    const list = entries.slice().reverse();
+    const shown = limit ? list.slice(0, limit) : list;
+    return shown.map((e) => { const dc = htDrink(e.drink); return `<div class="row"><span><ha-icon icon="${dc[1]}" style="color:${dc[0]}"></ha-icon><span><div class="rn">${htEsc(e.drink)}</div><div class="st">${htEsc(e.time)} ${this._t("clock")}</div></span></span><b>${e.amount} ml</b></div>`; }).join("");
+  }
+
+  _dayPane(key, todayData) {
+    const T = (k, v) => this._t(k, v);
+    const lang = this._hass.language;
+    const isToday = key === this._dayKey(new Date());
+    const d = isToday ? todayData : this._dayCache[key];
+    const label = isToday ? T("today_lbl") : this._parseDay(key).toLocaleDateString(lang, { weekday: "long", day: "2-digit", month: "2-digit" });
+    const nav = `<span class="dnav"><i data-act="dayshift" data-step="-1">‹</i><i data-act="dayshift" data-step="1" class="${isToday ? "dis" : ""}">›</i><i data-act="dayclose" title="${T("day_close")}">×</i></span>`;
+    let body;
+    if (!d) body = `<div class="note">${T("loading")}</div>`;
+    else if (d.error || d.total === null || d.total === undefined) body = `<div class="note">${T("no_data")}</div>`;
+    else {
+      const pct = Math.round((d.total / (d.goal || 1)) * 100);
+      const col = d.total >= d.goal ? "#4fc3f7" : d.total >= d.goal * 0.75 ? "#ffd740" : "#ffab40";
+      const head = `<div class="dsum"><b style="color:${col}">${d.total} ml</b><span>${T("of")} ${d.goal} ml · ${pct} %${d.detailed ? ` · ${d.entries.length} ${d.entries.length === 1 ? T("entry") : T("entries")}` : ""}</span></div>`;
+      body = d.detailed
+        ? `${head}<div class="dgrid"><div><div class="lbl">${T("timeline")}</div>${this._hourBars(d.entries, isToday ? new Date().getHours() : 99)}${this._split(d.by_drink)}</div><div><div class="lbl">${T("log")}</div>${this._rows(d.entries) || `<div class="note">${T("nothing")}</div>`}</div></div>`
+        : `${head}<div class="note">${T("no_details")}</div>`;
+    }
+    return `<div class="dpane"><div class="hd"><div class="tt">${htEsc(label)}</div>${nav}</div>${body}</div>`;
   }
 
   _render() {
@@ -247,18 +322,12 @@ class HydrationTrackerCard extends HTMLElement {
 
     // ---------- today
     const nH = new Date().getHours();
-    const HR = Array.from({ length: 17 }, () => 0);
-    entries.forEach((e) => { const h = parseInt(e.time, 10); if (h >= 6 && h <= 22) HR[h - 6] += e.amount; });
-    const mx = Math.max(500, ...HR);
-    const bars = HR.map((v, i) => `<div class="hb" title="${i + 6}:00 · ${v} ml"><div class="hbi"><span style="height:${Math.max(v > 0 ? 8 : 3, (v / mx) * 100).toFixed(0)}%;background:${v > 0 ? "linear-gradient(180deg,#80d8ff,#4fc3f7)" : i + 6 <= nH ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.06)"}"></span></div><em class="${i + 6 === nH ? "now" : ""}">${i % 2 === 0 ? i + 6 : ""}</em></div>`).join("");
     const bd = a.by_drink || {};
-    const sum = Object.values(bd).reduce((x, y) => x + y, 0);
-    const split = sum ? `<div class="lbl">${T("split")}</div><div class="sb">${Object.entries(bd).map(([k, v]) => `<span style="flex:${v};background:${htDrink(k)[0]}"></span>`).join("")}</div><div class="chips" style="margin-top:8px">${Object.entries(bd).map(([k, v]) => `<span class="chip static"><ha-icon icon="${htDrink(k)[1]}" style="color:${htDrink(k)[0]}"></ha-icon>${htEsc(k)} ${v} ml</span>`).join("")}</div>` : "";
-    const rows = entries.slice().reverse().slice(0, 8).map((e) => { const dc = htDrink(e.drink); return `<div class="row"><span><ha-icon icon="${dc[1]}" style="color:${dc[0]}"></ha-icon><span><div class="rn">${htEsc(e.drink)}</div><div class="st">${htEsc(e.time)} ${T("clock")}</div></span></span><b>${e.amount} ml</b></div>`; }).join("");
+    const rows = this._rows(entries, 8);
     const tile = (ic, v, u, k, col) => `<div class="tile"><ha-icon icon="${ic}" style="color:${col}"></ha-icon><div class="v">${v}<small> ${u}</small></div><div class="k" style="color:${col}">${k}</div></div>`;
     const todayCard = `<div class="pane"><div class="hd"><div><div class="tt">${T("drunk")}</div><div class="st">${T("drunk_sub")}</div></div><span class="pill" style="--c:#64ffda">${entries.length} ${entries.length === 1 ? T("entry") : T("entries")}</span></div>
       <div class="g3">${tile("mdi:water", (total / 1000).toFixed(2), "l", T("total"), "#4fc3f7")}${tile("mdi:water-percent", a.water_share ?? "–", "%", T("water"), "#80d8ff")}${tile("mdi:glass-mug-variant", entries.length, "×", T("count"), "#bcaaa4")}</div>
-      <div class="lbl">${T("timeline")}</div><div class="hbw">${bars}</div>${split}
+      <div class="lbl">${T("timeline")}</div>${this._hourBars(entries, nH)}${this._split(bd)}
       <div class="lbl">${T("log")}</div>${rows || `<div class="note">${T("nothing")}</div>`}${entries.length > 8 ? `<div class="note">+ ${entries.length - 8} ${T("more")}</div>` : ""}</div>`;
 
     // ---------- settings
@@ -284,13 +353,13 @@ class HydrationTrackerCard extends HTMLElement {
     for (let i = 13; i >= 0; i--) {
       const d = new Date(today); d.setDate(d.getDate() - i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      days.push([d, i === 0 ? total : hist[key]]);
+      days.push([d, i === 0 ? total : hist[key], key]);
     }
     const hmx = Math.max(goal * 1.15, ...days.map((x) => x[1] || 0));
     const vals = days.filter((x) => x[1] !== undefined).map((x) => x[1]);
     const avg = vals.length ? Math.round(vals.reduce((x, y) => x + y, 0) / vals.length) : 0;
-    const hbars = days.map(([d, v], i) => { const has = v !== undefined; const col = !has ? "rgba(255,255,255,.06)" : v >= goal ? "#4fc3f7" : v >= goal * 0.75 ? "#ffd740" : "#ffab40"; return `<div class="db" title="${d.toLocaleDateString(hass.language)} · ${has ? v + " ml" : "–"}"><div class="dbi"><span style="height:${has ? Math.max(4, (v / hmx) * 100).toFixed(0) : 3}%;background:${col}${i === 13 ? ";opacity:.75" : ""}"></span></div><em>${d.toLocaleDateString(hass.language, { weekday: "narrow" })}</em></div>`; }).join("");
-    const histCard = `<div class="pane hist"><div class="hd"><div><div class="tt">${T("history")}</div><div class="st">${T("avg")} ${avg} ml · ${T("goal")} ${goal} ml</div></div></div><div class="dbw"><i class="gline" style="bottom:calc(17px + (100% - 17px) * ${(goal / hmx).toFixed(3)})"></i>${days.length ? hbars : ""}</div></div>`;
+    const hbars = days.map(([d, v, key], i) => { const has = v !== undefined; const sel = key === this._day; const col = !has ? "rgba(255,255,255,.06)" : v >= goal ? "#4fc3f7" : v >= goal * 0.75 ? "#ffd740" : "#ffab40"; return `<div class="db${sel ? " sel" : ""}" data-act="day" data-day="${key}" title="${d.toLocaleDateString(hass.language)} · ${has ? v + " ml" : "–"}"><div class="dbi"><span style="height:${has ? Math.max(4, (v / hmx) * 100).toFixed(0) : 3}%;background:${col}${i === 13 ? ";opacity:.75" : ""}"></span></div><em>${d.toLocaleDateString(hass.language, { weekday: "narrow" })}</em></div>`; }).join("");
+    const histCard = `<div class="pane hist"><div class="hd"><div><div class="tt">${T("history")}</div><div class="st">${T("avg")} ${avg} ml · ${T("goal")} ${goal} ml · ${T("day_hint")}</div></div></div><div class="dbw"><i class="gline" style="bottom:calc(17px + (100% - 17px) * ${(goal / hmx).toFixed(3)})"></i>${days.length ? hbars : ""}</div>${this._day ? this._dayPane(this._day, { total, goal, entries, by_drink: bd, detailed: true }) : ""}</div>`;
 
     this.shadowRoot.innerHTML = `<style>${HT_CSS}</style><ha-card><div class="wrap">${hero}<div class="cols">${quickCard}${todayCard}${setCard}</div>${histCard}</div></ha-card>`;
   }
@@ -350,6 +419,12 @@ ha-icon{--mdc-icon-size:20px;flex:none}
 .hb em,.db em{font-style:normal;font-size:9.5px;color:var(--ht-sub);height:13px;margin-top:4px;text-align:center}.hb em.now{color:var(--primary-text-color);font-weight:700}
 .sb{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
 .dbw{position:relative;display:flex;gap:6px;height:150px}.db{flex:1;display:flex;flex-direction:column;min-width:0}.dbi{flex:1;display:flex;align-items:flex-end}
+.db.sel em{color:var(--primary-text-color);font-weight:700}.db.sel .dbi{background:rgba(255,255,255,.07);border-radius:6px}
+.dpane{margin-top:14px;padding-top:14px;border-top:1px solid var(--ht-br)}
+.dnav{display:flex;gap:6px}.dnav i{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--ht-bg);border:1px solid var(--ht-br);font-style:normal;font-size:18px;cursor:pointer;user-select:none}.dnav i.dis{opacity:.3;pointer-events:none}
+.dsum{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}.dsum b{font-size:22px;font-weight:800}.dsum span{font-size:12px;color:var(--ht-sub)}
+.dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@container (max-width:640px){.dgrid{grid-template-columns:1fr}}
 .gline{position:absolute;left:0;right:0;height:0;border-top:1px dashed #4fc3f7aa;pointer-events:none}
 [data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;transition:transform .15s,background .2s}
 .qa:hover,.chip:hover,.btn:hover,.box[data-act]:hover,.stp i:hover{background:rgba(255,255,255,.09)}.hit{transform:scale(.95)}

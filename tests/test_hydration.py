@@ -209,3 +209,30 @@ async def test_two_people_and_options(hass: HomeAssistant, freezer: FrozenDateTi
 
     # unload works
     assert await hass.config_entries.async_unload(k.entry_id)
+
+
+async def test_get_day(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-11-28 09:15:00+01:00")
+    entry, _ = await _setup(hass)
+    eid = entry.entry_id
+    await hass.services.async_call(DOMAIN, "add_drink", {"config_entry_id": eid, "drink": "Kaffee", "amount": 200}, blocking=True)
+    freezer.move_to("2026-11-28 14:40:00+01:00")
+    await hass.services.async_call(DOMAIN, "add_drink", {"config_entry_id": eid, "drink": "Wasser", "amount": 500}, blocking=True)
+
+    today = await hass.services.async_call(DOMAIN, "get_day", {"config_entry_id": eid}, blocking=True, return_response=True)
+    assert today["total"] == 700 and today["detailed"] is True
+    assert [e["time"] for e in today["entries"]] == ["09:15", "14:40"]
+
+    freezer.move_to("2026-11-29 00:00:06+01:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    past = await hass.services.async_call(DOMAIN, "get_day", {"config_entry_id": eid, "date": "2026-11-28"}, blocking=True, return_response=True)
+    assert past["total"] == 700
+    assert past["goal"] == 2000
+    assert past["by_drink"] == {"Wasser": 500, "Kaffee": 200}
+    assert past["entries"][0] == {"time": "09:15", "drink": "Kaffee", "amount": 200} or past["entries"][0]["time"] == "09:15"
+
+    empty = await hass.services.async_call(DOMAIN, "get_day", {"config_entry_id": eid, "date": "2026-11-20"}, blocking=True, return_response=True)
+    assert empty["total"] is None and empty["detailed"] is False

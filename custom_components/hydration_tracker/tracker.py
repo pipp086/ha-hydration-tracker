@@ -114,6 +114,13 @@ def _parse_time(value: str | None, fallback: str) -> time:
     return parsed or dt_util.parse_time(fallback)  # type: ignore[return-value]
 
 
+def _by_drink(entries: list[dict[str, Any]]) -> dict[str, int]:
+    result: dict[str, int] = {}
+    for entry in entries:
+        result[entry["drink"]] = result.get(entry["drink"], 0) + int(entry["amount"])
+    return dict(sorted(result.items(), key=lambda item: -item[1]))
+
+
 class HydrationTracker:
     """Holds the drink log of one person and drives the reminders."""
 
@@ -131,6 +138,7 @@ class HydrationTracker:
             "day": dt_util.now().date().isoformat(),
             "entries": [],
             "history": {},
+            "days": {},
             "streak": 0,
             "last_drink": None,
             "last_reminder": None,
@@ -180,6 +188,7 @@ class HydrationTracker:
         stored = await self._store.async_load()
         if stored:
             self.data.update(stored)
+        self.data.setdefault("days", {})
         self._rollover()
         self._unsubs.append(
             async_track_time_interval(self.hass, self._async_tick, timedelta(minutes=1))
@@ -294,10 +303,32 @@ class HydrationTracker:
 
     @property
     def by_drink(self) -> dict[str, int]:
-        result: dict[str, int] = {}
-        for entry in self.entries:
-            result[entry["drink"]] = result.get(entry["drink"], 0) + int(entry["amount"])
-        return dict(sorted(result.items(), key=lambda item: -item[1]))
+        return _by_drink(self.entries)
+
+    def day_details(self, day: date | None = None) -> dict[str, Any]:
+        """Drink log of one day (today or one of the stored past days)."""
+        today = dt_util.now().date()
+        day = day or today
+        key = day.isoformat()
+        if day == today:
+            entries, goal, total = list(self.entries), self.goal, self.total
+        else:
+            stored = self.data.get("days", {}).get(key)
+            entries = list(stored["entries"]) if stored else []
+            goal = int(stored["goal"]) if stored else self.goal
+            total = self.data["history"].get(key)
+            if total is None and stored:
+                total = sum(int(e["amount"]) for e in entries)
+        days = sorted({*self.data["history"], *self.data.get("days", {}), today.isoformat()})
+        return {
+            "date": key,
+            "total": total,
+            "goal": goal,
+            "entries": entries,
+            "by_drink": _by_drink(entries),
+            "detailed": day == today or key in self.data.get("days", {}),
+            "first_day": days[0],
+        }
 
     @property
     def water_share(self) -> int | None:
@@ -405,12 +436,17 @@ class HydrationTracker:
         total = self.total
         history = self.data["history"]
         history[stored_day.isoformat()] = total
+        self.data["days"][stored_day.isoformat()] = {
+            "goal": self.goal,
+            "entries": list(self.entries),
+        }
         if total >= self.goal and (today - stored_day).days == 1:
             self.data["streak"] = self.streak + 1
         else:
             self.data["streak"] = 0
         cutoff = (today - timedelta(days=HISTORY_DAYS)).isoformat()
         self.data["history"] = {k: v for k, v in history.items() if k >= cutoff}
+        self.data["days"] = {k: v for k, v in self.data["days"].items() if k >= cutoff}
         self.data["entries"] = []
         self.data["day"] = today.isoformat()
         self._changed()

@@ -1,9 +1,11 @@
 # Hydration Tracker (Trinkerinnerung) für Home Assistant
 
-
 Trinkerinnerungen per Push aufs Handy, Trinkprotokoll pro Person und eine fertige Dashboard-Karte. Alles läuft in einer Integration, ohne Helfer, Skripte oder Automationen.
 
 ![Screenshot](docs/screenshot.png)
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=pipp086&repository=ha-hydration-tracker&category=integration)
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=hydration_tracker)
 
 *English below.*
 
@@ -20,6 +22,7 @@ Trinkerinnerungen per Push aufs Handy, Trinkprotokoll pro Person und eine fertig
   - optional keine mehr, sobald das Ziel erreicht ist.
 - **Soll-Kurve:** Wie viel sollte man bis jetzt getrunken haben? Die Karte zeigt, ob man im Plan liegt.
 - **Serie:** Tage in Folge mit erreichtem Ziel.
+- **Tagesdetails:** Ein Tipp auf einen Tag in der 14-Tage-Übersicht zeigt, wann welche Getränke getrunken wurden. Mit den Pfeilen blätterst du bis zu 60 Tage zurück.
 - **Verlauf** der letzten 60 Tage. Die Tagesmenge ist ein `total`-Sensor und erscheint daher auch in den Langzeitstatistiken.
 - **Dashboard-Karte** `custom:hydration-tracker-card`:
   - wird automatisch mitgeladen, keine Ressource nötig,
@@ -28,14 +31,6 @@ Trinkerinnerungen per Push aufs Handy, Trinkprotokoll pro Person und eine fertig
   - ist auf Deutsch und Englisch.
 
 ## Installation
-
-Direkt zu HACS/Marketplace hinzufügen:
-
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=pipp086&repository=ha-hydration-tracker&category=integration)
-
-Danach Integration hinzufügen:
-
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=hydration_tracker)
 
 ### HACS (benutzerdefiniertes Repository)
 1. HACS → ⋮ → *Benutzerdefinierte Repositories* → URL dieses Repos, Typ **Integration**.
@@ -113,6 +108,16 @@ data:
 
 Weitere Aktionen: `hydration_tracker.undo_last`, `hydration_tracker.reset_today` und `hydration_tracker.send_reminder`.
 
+`hydration_tracker.get_day` liefert das Protokoll eines Tages als Antwort zurück, z. B. für eigene Auswertungen:
+
+```yaml
+action: hydration_tracker.get_day
+data:
+  config_entry_id: <ID>
+  date: "2026-12-01"      # leer = heute
+response_variable: tag
+```
+
 **Ereignisse für eigene Automationen:**
 - `hydration_tracker_drink_logged` mit den Daten person, drink, amount, total, goal
 - `hydration_tracker_reminder_sent`
@@ -143,9 +148,10 @@ type: custom:hydration-tracker-card
 entity: sensor.anna_drunk_today
 person: person.anna
 ```
+
 Best placed in a *Sections* view with one section spanning all columns (`column_span` = `max_columns`) and `grid_options: {columns: full}` on the card.
 
-Actions: `hydration_tracker.add_drink`, `undo_last`, `reset_today`, `send_reminder`.
+Actions: `hydration_tracker.add_drink`, `undo_last`, `reset_today`, `send_reminder`, `get_day` (returns a day's log). Tap a day in the 14-day chart to see its log.
 Events: `hydration_tracker_drink_logged`, `hydration_tracker_reminder_sent`.
 
 License: MIT

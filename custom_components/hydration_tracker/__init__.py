@@ -15,6 +15,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    ATTR_DATE,
     ATTR_AMOUNT,
     ATTR_CONFIG_ENTRY,
     ATTR_DRINK,
@@ -23,6 +24,7 @@ from .const import (
     CARD_URL,
     DOMAIN,
     SERVICE_ADD_DRINK,
+    SERVICE_GET_DAY,
     SERVICE_RESET_TODAY,
     SERVICE_SEND_REMINDER,
     SERVICE_UNDO_LAST,
@@ -50,6 +52,7 @@ ADD_SCHEMA = ENTRY_SCHEMA.extend(
         vol.Optional(ATTR_NOTIFY, default=False): cv.boolean,
     }
 )
+DAY_SCHEMA = ENTRY_SCHEMA.extend({vol.Optional(ATTR_DATE): cv.date})
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -90,6 +93,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_UNDO_LAST, undo_last, ENTRY_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_RESET_TODAY, reset_today, ENTRY_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SEND_REMINDER, send_reminder, ENTRY_SCHEMA)
+
+    async def get_day(call: ServiceCall) -> dict:
+        return _tracker(call).day_details(call.data.get(ATTR_DATE))
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_GET_DAY, get_day, DAY_SCHEMA, supports_response=SupportsResponse.ONLY
+    )
     return True
 
 

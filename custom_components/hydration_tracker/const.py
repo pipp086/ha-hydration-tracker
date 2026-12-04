@@ -37,15 +37,17 @@ SERVICE_ADD_DRINK: Final = "add_drink"
 SERVICE_UNDO_LAST: Final = "undo_last"
 SERVICE_RESET_TODAY: Final = "reset_today"
 SERVICE_SEND_REMINDER: Final = "send_reminder"
+SERVICE_GET_DAY: Final = "get_day"
 
 ATTR_DRINK: Final = "drink"
 ATTR_AMOUNT: Final = "amount"
 ATTR_CONFIG_ENTRY: Final = "config_entry_id"
 ATTR_NOTIFY: Final = "notify"
+ATTR_DATE: Final = "date"
 
 EVENT_DRINK_LOGGED: Final = "hydration_tracker_drink_logged"
 EVENT_REMINDER_SENT: Final = "hydration_tracker_reminder_sent"
 
 CARD_URL: Final = "/hydration_tracker/hydration-tracker-card.js"
 CARD_FILENAME: Final = "hydration-tracker-card.js"
-VERSION: Final = "1.0.0"
+VERSION: Final = "1.1.0"
