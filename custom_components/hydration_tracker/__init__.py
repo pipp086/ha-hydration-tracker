@@ -95,7 +95,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_SEND_REMINDER, send_reminder, ENTRY_SCHEMA)
 
     async def get_day(call: ServiceCall) -> dict:
-        return _tracker(call).day_details(call.data.get(ATTR_DATE))
+        return await _tracker(call).async_day_details(call.data.get(ATTR_DATE))
 
     hass.services.async_register(
         DOMAIN, SERVICE_GET_DAY, get_day, DAY_SCHEMA, supports_response=SupportsResponse.ONLY

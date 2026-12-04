@@ -50,4 +50,4 @@ EVENT_REMINDER_SENT: Final = "hydration_tracker_reminder_sent"
 
 CARD_URL: Final = "/hydration_tracker/hydration-tracker-card.js"
 CARD_FILENAME: Final = "hydration-tracker-card.js"
-VERSION: Final = "1.1.0"
+VERSION: Final = "1.1.1"

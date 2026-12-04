@@ -305,6 +305,59 @@ class HydrationTracker:
     def by_drink(self) -> dict[str, int]:
         return _by_drink(self.entries)
 
+    async def async_day_details(self, day: date | None = None) -> dict[str, Any]:
+        """Drink log of one day; past days missing details are read from the recorder."""
+        today = dt_util.now().date()
+        day = day or today
+        key = day.isoformat()
+        if day < today and key not in self.data.get("days", {}):
+            restored = await self._async_restore_day(day)
+            if restored is not None:
+                self.data["days"][key] = restored
+                self.data["history"].setdefault(
+                    key, sum(int(e["amount"]) for e in restored["entries"])
+                )
+                self._changed()
+        return self.day_details(day)
+
+    async def _async_restore_day(self, day: date) -> dict[str, Any] | None:
+        """Read the last state of the "today" sensor on that day from the recorder."""
+        entity_id = self.entity_ids.get("today")
+        if not entity_id or "recorder" not in self.hass.config.components:
+            return None
+        if (dt_util.now().date() - day).days > HISTORY_DAYS:
+            return None
+        from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+
+        start = dt_util.start_of_local_day(day)
+        end = dt_util.start_of_local_day(day + timedelta(days=1))
+        try:
+            states = await get_instance(self.hass).async_add_executor_job(
+                lambda: history.state_changes_during_period(
+                    self.hass, start, end, entity_id,
+                    no_attributes=False, descending=True, limit=10,
+                    include_start_time_state=False,
+                )
+            )
+        except Exception:  # noqa: BLE001 - recorder problems must not break the card
+            _LOGGER.debug("Could not read history for %s", day, exc_info=True)
+            return None
+        for state in states.get(entity_id, []):
+            attrs = state.attributes
+            reset = dt_util.parse_datetime(str(attrs.get("last_reset") or ""))
+            if reset is None or dt_util.as_local(reset).date() != day:
+                continue
+            entries = attrs.get("entries")
+            if not isinstance(entries, list):
+                continue
+            clean = [
+                {"time": str(e["time"]), "drink": str(e["drink"]), "amount": int(e["amount"])}
+                for e in entries
+                if isinstance(e, dict) and {"time", "drink", "amount"} <= e.keys()
+            ]
+            return {"goal": int(attrs.get("goal") or self.goal), "entries": clean}
+        return None
+
     def day_details(self, day: date | None = None) -> dict[str, Any]:
         """Drink log of one day (today or one of the stored past days)."""
         today = dt_util.now().date()

@@ -2,7 +2,8 @@
   "domain": "hydration_tracker",
   "name": "Hydration Tracker (Trinkerinnerung)",
   "after_dependencies": [
-    "mobile_app"
+    "mobile_app",
+    "recorder"
   ],
   "codeowners": [
     "@pipp086"
@@ -17,5 +18,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/pipp086/ha-hydration-tracker/issues",
   "requirements": [],
-  "version": "1.1.0"
+  "version": "1.1.1"
 }

@@ -2,7 +2,7 @@
  * Hydration Tracker Card – part of the hydration_tracker integration.
  * Shows a person's daily drink log, quick-add buttons, reminder settings and history.
  */
-const HT_VERSION = "1.1.0";
+const HT_VERSION = "1.1.1";
 
 const HT_I18N = {
   de: {

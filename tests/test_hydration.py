@@ -236,3 +236,50 @@ async def test_get_day(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> N
 
     empty = await hass.services.async_call(DOMAIN, "get_day", {"config_entry_id": eid, "date": "2026-11-20"}, blocking=True, return_response=True)
     assert empty["total"] is None and empty["detailed"] is False
+
+
+async def test_get_day_restores_from_recorder(hass: HomeAssistant) -> None:
+    """Days logged before v1.1 get their details from the recorder."""
+    from homeassistant.core import State  # noqa: PLC0415
+
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    entry, _ = await _setup(hass)
+    tracker = hass.data[DOMAIN][entry.entry_id]
+    today = dt_util.now().date()
+    day = today - timedelta(days=1)
+    key = day.isoformat()
+    tracker.data["history"][key] = 450
+    tracker.data["days"].pop(key, None)
+    sensor_id = tracker.entity_ids["today"]
+    old_state = State(
+        sensor_id,
+        "450",
+        {
+            "last_reset": dt_util.start_of_local_day(day).isoformat(),
+            "goal": 2200,
+            "entries": [
+                {"time": "08:05", "drink": "Kaffee", "amount": 200},
+                {"time": "12:10", "drink": "Wasser", "amount": 250},
+            ],
+        },
+    )
+    hass.config.components.add("recorder")
+
+    class _Rec:
+        async def async_add_executor_job(self, func):
+            return func()
+
+    with (
+        patch("homeassistant.components.recorder.get_instance", return_value=_Rec()),
+        patch(
+            "homeassistant.components.recorder.history.state_changes_during_period",
+            return_value={sensor_id: [old_state]},
+        ) as mock_hist,
+    ):
+        res = await hass.services.async_call(DOMAIN, "get_day", {"config_entry_id": entry.entry_id, "date": key}, blocking=True, return_response=True)
+        assert res["detailed"] is True
+        assert res["goal"] == 2200
+        assert [e["drink"] for e in res["entries"]] == ["Kaffee", "Wasser"]
+        # second call is served from the store
+        await hass.services.async_call(DOMAIN, "get_day", {"config_entry_id": entry.entry_id, "date": key}, blocking=True, return_response=True)
+        assert mock_hist.call_count == 1
