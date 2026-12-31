@@ -147,6 +147,40 @@ async def test_reminder_and_actions(hass: HomeAssistant, freezer: FrozenDateTime
     assert nxt is not None and dt_util.as_local(nxt).hour == 8
 
 
+async def test_reminder_fires_off_the_full_minute(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Real ticks never hit second 0 exactly; due reminders must still be sent."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-11-28 10:00:07.300000+01:00")
+    entry, calls = await _setup(hass)
+
+    async def tick(minutes: int) -> None:
+        for _ in range(minutes):
+            freezer.tick(timedelta(minutes=1))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+
+    # nothing logged yet: the first tick inside the window reminds right away
+    await tick(1)
+    assert len(calls) == 1
+
+    # quiet during the 90 minute interval, then exactly one more reminder
+    await tick(89)
+    assert len(calls) == 1
+    await tick(3)
+    assert len(calls) == 2
+
+    # a logged drink restarts the interval
+    await hass.services.async_call(
+        DOMAIN, "add_drink", {"config_entry_id": entry.entry_id, "amount": 250}, blocking=True
+    )
+    await tick(89)
+    assert len(calls) == 2
+    await tick(3)
+    assert len(calls) == 3
+
+
 async def test_rollover_and_streak(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-11-28 20:00:00+01:00")

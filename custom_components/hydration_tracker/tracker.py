@@ -404,7 +404,9 @@ class HydrationTracker:
         now = dt_util.now()
         marks = [m for m in (self.last_drink, self.last_reminder) if m]
         due = max(marks) + timedelta(minutes=self.interval) if marks else now
-        due = max(due, now)
+        if due <= now:
+            # round down: rounding up below would push a due reminder into the next minute forever
+            due = now.replace(second=0, microsecond=0)
         start, end = self._window_bounds(due.date())
         if due < start:
             due = start
