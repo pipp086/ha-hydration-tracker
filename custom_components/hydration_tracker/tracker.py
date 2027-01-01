@@ -396,12 +396,21 @@ class HydrationTracker:
 
     @property
     def next_reminder(self) -> datetime | None:
-        """Earliest time the next reminder can be sent."""
+        """Earliest time the next reminder can be sent (rounded up to the minute)."""
+        due = self._due()
+        if due is None:
+            return None
+        return due.replace(second=0, microsecond=0) + (
+            timedelta(minutes=1) if due.second or due.microsecond else timedelta()
+        )
+
+    def _due(self, now: datetime | None = None) -> datetime | None:
+        """Exact (unrounded) time the next reminder is due."""
         if not self.enabled or not self.notify_service:
             return None
         if self.stop_at_goal and self.total >= self.goal:
             return None
-        now = dt_util.now()
+        now = now or dt_util.now()
         marks = [m for m in (self.last_drink, self.last_reminder) if m]
         due = max(marks) + timedelta(minutes=self.interval) if marks else now
         due = max(due, now)
@@ -410,9 +419,7 @@ class HydrationTracker:
             due = start
         elif due > end:
             due, _ = self._window_bounds(due.date() + timedelta(days=1))
-        return due.replace(second=0, microsecond=0) + (
-            timedelta(minutes=1) if due.second or due.microsecond else timedelta()
-        )
+        return due
 
     # --------------------------------------------------------------- actions
 
@@ -513,10 +520,13 @@ class HydrationTracker:
     async def _async_tick(self, _now: datetime) -> None:
         if self._rollover():
             return
-        due = self.next_reminder
+        now = dt_util.now()
+        # Compare against the exact due time: the rounded-up value shown in
+        # the sensor always lies in the future once a reminder is overdue,
+        # which used to block reminders until the next drink was logged.
+        due = self._due(now)
         if due is None:
             return
-        now = dt_util.now()
         start, end = self._window_bounds(now.date())
         if start <= now <= end and now >= due:
             await self.async_send_reminder()

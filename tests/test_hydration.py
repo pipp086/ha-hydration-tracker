@@ -147,6 +147,28 @@ async def test_reminder_and_actions(hass: HomeAssistant, freezer: FrozenDateTime
     assert nxt is not None and dt_util.as_local(nxt).hour == 8
 
 
+async def test_overdue_reminder_is_sent(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """A reminder whose minute was missed by the 1-minute tick must still go out."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-11-28 10:00:00+01:00")
+    _entry, calls = await _setup(hass)
+    freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert len(calls) == 1  # reminder at 10:01:00, next one due 11:31:00
+
+    # ticks land 45 s into the minute: 11:30:45 is too early ...
+    freezer.move_to("2026-11-28 11:30:45+01:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    # ... and 11:31:45 is overdue, so the reminder has to be sent now
+    freezer.move_to("2026-11-28 11:31:45+01:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert len(calls) == 2
+
+
 async def test_rollover_and_streak(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-11-28 20:00:00+01:00")
